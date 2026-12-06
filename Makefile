@@ -4,7 +4,7 @@ all: verify-all build
 
 build:
 	@mkdir -p web
-	elm make src/Main.elm --optimize --output=web/elm.js
+	elm make src/Main.elm --optimize --output=web/app.js
 
 test: test-elm test-c test-python verify-dashes
 
@@ -38,4 +38,4 @@ serve: build
 	python3 -m http.server 8080 --directory web
 
 clean:
-	rm -rf elm-stuff web/elm.js c_fastpath/*.o c_fastpath/c_test_runner
+	rm -rf elm-stuff web/app.js c_fastpath/*.o c_fastpath/c_test_runner
