@@ -12,14 +12,10 @@ test-elm:
 	elm-test
 
 test-c:
-	@if [ -d c_fastpath ]; then \
-		$(MAKE) -C c_fastpath test; \
-	fi
+	$(MAKE) -C c_fastpath test
 
 test-python:
-	@if [ -d tools ]; then \
-		python3 -m unittest discover -s tools -p "test_*.py" -v; \
-	fi
+	python3 -m unittest discover -s tools -p "test_*.py" -v
 
 bench:
 	@echo "Running C fastpath test suite..."
