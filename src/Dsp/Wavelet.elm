@@ -159,6 +159,12 @@ decomposeMultiLevel levels family signal =
 
 
 {-| Single-level inverse Discrete Wavelet Transform (reconstruction).
+
+The forward transform correlates the signal with the scaling and wavelet filters
+starting at each even sample, wrapping past the end of the signal. The inverse
+therefore places every approximation coefficient through the scaling filter and
+every detail coefficient through the wavelet filter at the same even offsets,
+again wrapping around the reconstructed length.
 -}
 reconstruct1D : WaveletFamily -> List Float -> List Float -> List Float
 reconstruct1D family approx detail =
@@ -169,37 +175,34 @@ reconstruct1D family approx detail =
         g =
             waveletCoeffs family
 
-        -- Dual synthesis filters
         n =
             List.length approx
 
-        reconstructed =
-            List.range 0 (2 * n - 1)
-                |> List.map
-                    (\i ->
+        outLen =
+            2 * n
+
+        accumulate filter coeffs i =
+            List.indexedMap (\k c -> ( k, c )) coeffs
+                |> List.foldl
+                    (\( k, c ) acc ->
                         let
-                            calcSynth coeffs coeffsG =
-                                let
-                                    folder ( k, c ) acc =
-                                        let
-                                            coeffIdx =
-                                                i - 2 * k
-
-                                            filterWeight =
-                                                if coeffIdx >= 0 && coeffIdx < List.length coeffs then
-                                                    getAt coeffIdx (ArrayFromList coeffs)
-
-                                                else
-                                                    0.0
-                                        in
-                                        acc + c * filterWeight
-                                in
-                                List.foldl folder 0.0 (List.indexedMap (\k c -> ( k, c )) approx)
+                            offset =
+                                modBy outLen (i - 2 * k)
                         in
-                        calcSynth h g
+                        if offset < List.length filter then
+                            acc + c * getAt offset (ArrayFromList filter)
+
+                        else
+                            acc
                     )
+                    0.0
     in
-    reconstructed
+    if outLen == 0 then
+        []
+
+    else
+        List.range 0 (outLen - 1)
+            |> List.map (\i -> accumulate h approx i + accumulate g detail i)
 
 
 {-| Apply hard thresholding to suppress coefficients below lambda.
