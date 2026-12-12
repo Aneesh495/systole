@@ -5,6 +5,8 @@ Tests IEEE 11073 payload synthesis, waveform generator stability, and PhysioNet 
 """
 
 import os
+from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -29,6 +31,26 @@ class TestSystoleTools(unittest.TestCase):
         self.assertLess(max_abp, 135.0)
         self.assertGreater(min_abp, 70.0)
         self.assertLess(min_abp, 90.0)
+
+    def test_build_invokes_make_for_c_fastpath(self):
+        cli = Path(__file__).resolve().with_name("systolectl")
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp)
+            # Replace tool calls to isolate shell dispatch from the Elm SDK.
+            for name, body in {
+                "elm": 'test "$1" = make',
+                "make": 'test "$*" = "-C c_fastpath all" && touch "$CALL_MARKER"',
+            }.items():
+                tool = tools / name
+                tool.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+                tool.chmod(0o755)
+            marker = tools / "make-called"
+            env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}",
+                       CALL_MARKER=str(marker))
+            result = subprocess.run([str(cli), "build"], cwd=tools, env=env,
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(marker.exists(), "C fastpath make was not called")
 
     def test_ieee11073_scan_report_format(self):
         """Verify IEEE 11073 APDU report conforms to specification."""
