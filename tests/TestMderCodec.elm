@@ -64,4 +64,9 @@ suite =
                         Mder.encodeFloatShort 75.0
                 in
                 Expect.equal [ 0xF2, 0xEE ] encoded
+        , test "Decode 32-bit integers with the high bit set as unsigned" <|
+            \ _ ->
+                Expect.equal
+                    [ Just ( 4294967295, [] ), Just ( 2147483648, [ 0x09 ] ) ]
+                    [ Mder.decodeIntU32 [ 0xFF, 0xFF, 0xFF, 0xFF ], Mder.decodeIntU32 [ 0x80, 0x00, 0x00, 0x00, 0x09 ] ]
         ]
