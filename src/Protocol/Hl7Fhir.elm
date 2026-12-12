@@ -105,7 +105,7 @@ encodeFhirObservation obs =
                 , ( "code", Encode.string obs.ucumCode )
                 ]
           )
-        , ( "effectiveDateTime", Encode.string (String.fromFloat obs.effectiveTimestamp ++ "ms") )
+        , ( "effectiveDateTime", Encode.string (isoDateTime obs.effectiveTimestamp) )
         ]
 
 
@@ -148,3 +148,106 @@ exportPatientBundleJson patient ts =
                 ]
     in
     Encode.encode 2 bundle
+
+
+{-| Format a millisecond timestamp as a FHIR dateTime in UTC.
+
+FHIR dateTime values use the ISO form YYYY-MM-DDThh:mm:ssZ, with an optional
+fractional second. A bare millisecond count such as "1700000000000ms" is not a
+valid dateTime.
+-}
+isoDateTime : Timestamp -> String
+isoDateTime timestamp =
+    let
+        totalMs =
+            round timestamp
+
+        dayMs =
+            86400000
+
+        days =
+            floorDiv totalMs dayMs
+
+        msOfDay =
+            totalMs - days * dayMs
+
+        -- Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+        z =
+            days + 719468
+
+        era =
+            floorDiv (if z >= 0 then
+                        z
+
+                      else
+                        z - 146096
+                     ) 146097
+
+        doe =
+            z - era * 146097
+
+        yoe =
+            (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+
+        doy =
+            doe - (365 * yoe + yoe // 4 - yoe // 100)
+
+        mp =
+            (5 * doy + 2) // 153
+
+        day =
+            doy - (153 * mp + 2) // 5 + 1
+
+        month =
+            if mp < 10 then
+                mp + 3
+
+            else
+                mp - 9
+
+        year =
+            yoe + era * 400 + (if month <= 2 then
+                                1
+
+                               else
+                                0
+                              )
+
+        hour =
+            msOfDay // 3600000
+
+        minute =
+            modBy 60 (msOfDay // 60000)
+
+        second =
+            modBy 60 (msOfDay // 1000)
+
+        millis =
+            modBy 1000 msOfDay
+
+        fraction =
+            if millis == 0 then
+                ""
+
+            else
+                "." ++ pad 3 millis
+    in
+    pad 4 year ++ "-" ++ pad 2 month ++ "-" ++ pad 2 day ++ "T" ++ pad 2 hour ++ ":" ++ pad 2 minute ++ ":" ++ pad 2 second ++ fraction ++ "Z"
+
+
+floorDiv : Int -> Int -> Int
+floorDiv n d =
+    let
+        q =
+            n // d
+    in
+    if modBy d n /= 0 && n < 0 then
+        q - 1
+
+    else
+        q
+
+
+pad : Int -> Int -> String
+pad width n =
+    String.padLeft width '0' (String.fromInt n)
