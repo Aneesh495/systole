@@ -131,8 +131,10 @@ decodeIntU32 bytes =
                 p3 =
                     Bitwise.and b3 0xFF
 
+                -- Bitwise.or yields a signed 32-bit result, so shift the
+                -- combined word back into the unsigned range.
                 val =
-                    Bitwise.or p0 (Bitwise.or p1 (Bitwise.or p2 p3))
+                    Bitwise.shiftRightZfBy 0 (Bitwise.or p0 (Bitwise.or p1 (Bitwise.or p2 p3)))
             in
             Just ( val, rest )
 
