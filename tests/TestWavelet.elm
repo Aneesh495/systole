@@ -32,6 +32,26 @@ suite =
                         Wavelet.decomposeMultiLevel 3 Wavelet.Daubechies4 signal
                 in
                 Expect.equal 3 (List.length decomp.details)
+        , test "Haar reconstruction recovers the original signal" <|
+            \_ ->
+                let
+                    signal =
+                        [ 1.0, 2.0, 3.0, 4.0 ]
+
+                    ( approx, detail ) =
+                        Wavelet.decompose1D Wavelet.Haar signal
+                in
+                Expect.equal True (closeEnough signal (Wavelet.reconstruct1D Wavelet.Haar approx detail))
+        , test "Daubechies4 reconstruction recovers the original signal" <|
+            \_ ->
+                let
+                    signal =
+                        [ 3.0, -1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0, 5.0, 3.0 ]
+
+                    ( approx, detail ) =
+                        Wavelet.decompose1D Wavelet.Daubechies4 signal
+                in
+                Expect.equal True (closeEnough signal (Wavelet.reconstruct1D Wavelet.Daubechies4 approx detail))
         , test "Hard thresholding sets small values to zero" <|
             \_ ->
                 let
@@ -88,3 +108,10 @@ suite =
                 -- Should find peak near sample 32
                 Expect.equal True (List.length peaks > 0)
         ]
+
+
+closeEnough : List Float -> List Float -> Bool
+closeEnough expected actual =
+    List.length expected
+        == List.length actual
+        && List.all identity (List.map2 (\a b -> abs (a - b) < 1.0e-9) expected actual)
