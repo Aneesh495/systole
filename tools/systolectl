@@ -32,7 +32,7 @@ case "$COMMAND" in
         elm-test
         echo ""
         echo "=== Running C Fastpath Numerical Equivalence Suite ==="
-        $(MAKE) -C c_fastpath test
+        make -C c_fastpath test
         echo ""
         echo "=== Running Python Integration Suite ==="
         python3 -m unittest discover -s tools -p "test_*.py" -v
@@ -47,7 +47,7 @@ case "$COMMAND" in
         mkdir -p web
         elm make src/Main.elm --optimize --output=web/app.js
         echo "Building C fastpath test runner..."
-        $(MAKE) -C c_fastpath all
+        make -C c_fastpath all
         echo "Build completed."
         ;;
     stream)
