@@ -69,4 +69,12 @@ suite =
                 Expect.equal
                     [ Just ( 4294967295, [] ), Just ( 2147483648, [ 0x09 ] ) ]
                     [ Mder.decodeIntU32 [ 0xFF, 0xFF, 0xFF, 0xFF ], Mder.decodeIntU32 [ 0x80, 0x00, 0x00, 0x00, 0x09 ] ]
+        , test "Short float keeps magnitudes above 204.7 instead of wrapping negative" <|
+            \ _ ->
+                Expect.equal
+                    [ [ 0x00, 0xFA ], [ 0x00, 0xCD ], [ 0x0E, 0xD4 ] ]
+                    [ Mder.encodeFloatShort 250.0, Mder.encodeFloatShort 204.8, Mder.encodeFloatShort -300.0 ]
+        , test "Short float uses a smaller exponent for values with more decimal places" <|
+            \ _ ->
+                Expect.equal [ 0xC1, 0xF4 ] (Mder.encodeFloatShort 0.05)
         ]

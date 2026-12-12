@@ -52,26 +52,78 @@ encodeIntU32 val =
 
 
 {-| Encode 16-bit short float (SFLOAT) format:
-4-bit signed exponent followed by 12-bit signed mantissa.
+4-bit signed exponent followed by 12-bit signed mantissa, where
+value = mantissa * 10^exponent.
+
+The exponent is chosen as the smallest value from -8 to 7 whose mantissa fits
+in the signed 12-bit range (-2048 to 2047), which keeps one decimal place for
+values such as 75.0 and still represents larger magnitudes such as 250.0.
+Values beyond that range encode as positive or negative infinity, and NaN
+encodes as the reserved NaN word.
 -}
 encodeFloatShort : Float -> List MderByte
 encodeFloatShort val =
-    let
-        -- For physiological vitals like HR 75.0: mantissa = 750, exponent = -1 (0xF)
-        -- Represent val * 10 with exponent -1
-        scaledMantissa =
-            round (val * 10.0)
+    if isNaN val then
+        encodeIntU16 0x07FF
 
-        exponentNibble =
-            0x0F -- -1 in 4-bit two's complement
+    else if isInfinite val then
+        encodeIntU16
+            (if val > 0 then
+                0x07FE
 
-        mantissa12 =
-            Bitwise.and scaledMantissa 0x0FFF
+             else
+                0x0802
+            )
 
-        sfloatWord =
-            Bitwise.or (Bitwise.shiftLeftBy 12 exponentNibble) mantissa12
-    in
-    encodeIntU16 sfloatWord
+    else
+        case fittingExponent -8 val of
+            Just exponent ->
+                let
+                    mantissa =
+                        round (scaleByPowerOfTen exponent val)
+
+                    exponentNibble =
+                        Bitwise.and exponent 0x0F
+
+                    mantissa12 =
+                        Bitwise.and mantissa 0x0FFF
+                in
+                encodeIntU16 (Bitwise.or (Bitwise.shiftLeftBy 12 exponentNibble) mantissa12)
+
+            Nothing ->
+                encodeIntU16
+                    (if val > 0 then
+                        0x07FE
+
+                     else
+                        0x0802
+                    )
+
+
+scaleByPowerOfTen : Int -> Float -> Float
+scaleByPowerOfTen exponent val =
+    if exponent < 0 then
+        val * (10 ^ toFloat -exponent)
+
+    else
+        val / (10 ^ toFloat exponent)
+
+
+fittingExponent : Int -> Float -> Maybe Int
+fittingExponent exponent val =
+    if exponent > 7 then
+        Nothing
+
+    else
+        let
+            mantissa =
+                round (scaleByPowerOfTen exponent val)
+        in
+        if mantissa >= -2048 && mantissa <= 2047 then
+            Just exponent
+
+        else
+            fittingExponent (exponent + 1) val
 
 
 {-| Encode IEEE 11073 Object Identifier (OID-Type): 16-bit unsigned integer code.
