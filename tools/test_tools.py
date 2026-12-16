@@ -32,6 +32,23 @@ class TestSystoleTools(unittest.TestCase):
         self.assertGreater(min_abp, 70.0)
         self.assertLess(min_abp, 90.0)
 
+    def test_cli_help_succeeds_without_build_tools_and_bad_commands_fail(self):
+        cli = Path(__file__).resolve().with_name("systolectl")
+        for arg in ("help", "--help", "-h"):
+            with self.subTest(arg=arg):
+                result = subprocess.run([str(cli), arg], capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("Usage: systolectl", result.stdout)
+                self.assertEqual(result.stderr, "")
+        invalid = subprocess.run([str(cli), "unknown"], capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertEqual(invalid.stdout, "")
+        self.assertIn("Unknown command: unknown", invalid.stderr)
+        self.assertIn("Usage: systolectl", invalid.stderr)
+        missing = subprocess.run([str(cli)], capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("Usage: systolectl", missing.stderr)
+
     def test_build_invokes_make_for_c_fastpath(self):
         cli = Path(__file__).resolve().with_name("systolectl")
         with tempfile.TemporaryDirectory() as tmp:
