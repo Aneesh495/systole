@@ -49,6 +49,28 @@ class TestSystoleTools(unittest.TestCase):
         self.assertNotEqual(missing.returncode, 0)
         self.assertIn("Usage: systolectl", missing.stderr)
 
+    def test_fixed_commands_do_not_discard_extra_options(self):
+        cli = Path(__file__).resolve().with_name("systolectl")
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp)
+            marker = tools / "called"
+            for name in ("elm", "elm-test", "make"):
+                stub = tools / name
+                stub.write_text('#!/bin/sh\ntouch "$CALL_MARKER"\nexit 95\n', encoding="utf-8")
+                stub.chmod(0o755)
+            env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", CALL_MARKER=str(marker))
+            for command in ("build", "test", "verify", "--help"):
+                with self.subTest(command=command):
+                    if marker.exists():
+                        marker.unlink()
+                    result = subprocess.run(
+                        [str(cli), command, "--typo"], env=env, capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertFalse(marker.exists(), result.stdout + result.stderr)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn(f"{command} does not accept extra arguments", result.stderr)
+                    self.assertEqual(result.stdout, "")
+
     def test_build_invokes_make_for_c_fastpath(self):
         cli = Path(__file__).resolve().with_name("systolectl")
         with tempfile.TemporaryDirectory() as tmp:
