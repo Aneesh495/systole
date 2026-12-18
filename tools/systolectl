@@ -27,6 +27,16 @@ COMMAND="$1"
 shift
 
 case "$COMMAND" in
+    test|build|verify|help|--help|-h)
+        if [ "$#" -ne 0 ]; then
+            printf '%s does not accept extra arguments.\n' "$COMMAND" >&2
+            usage >&2
+            exit 2
+        fi
+        ;;
+esac
+
+case "$COMMAND" in
     test)
         echo "=== Running Elm Unit Test Suite ==="
         elm-test
