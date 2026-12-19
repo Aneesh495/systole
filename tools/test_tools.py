@@ -7,6 +7,7 @@ Tests IEEE 11073 payload synthesis, waveform generator stability, and PhysioNet 
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -103,6 +104,36 @@ class TestSystoleTools(unittest.TestCase):
         oids = [n["oid"] for n in report["numerics"]]
         self.assertIn(OID_HEART_RATE, oids)
         self.assertIn(OID_ABP_SYS, oids)
+
+    def test_physionet_converter_rejects_incomplete_or_conflicting_modes(self):
+        cli = Path(__file__).resolve().with_name("physionet_converter.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for args in ([], ["--input", "input.csv"], ["--output", "out.jsonl"],
+                         ["--synthetic", "--input", "input.csv"]):
+                with self.subTest(args=args):
+                    result = subprocess.run(
+                        [sys.executable, str(cli), *args], cwd=directory,
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn("error:", result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(list(directory.iterdir()), [])
+
+            help_result = subprocess.run(
+                [sys.executable, str(cli), "--help"], cwd=directory,
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(help_result.returncode, 0)
+            self.assertIn("usage:", help_result.stdout)
+
+            synthetic_result = subprocess.run(
+                [sys.executable, str(cli), "--synthetic"], cwd=directory,
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(synthetic_result.returncode, 0, synthetic_result.stderr)
+            self.assertEqual(len((directory / "benchmark_record.jsonl").read_text().splitlines()), 200)
 
     def test_physionet_converter_synthetic(self):
         """Verify synthetic PhysioNet conversion generates valid JSONL lines."""
