@@ -62,9 +62,10 @@ def convert_to_systole_stream(records, out_path):
 
 def main():
     parser = argparse.ArgumentParser(description="PhysioNet WFDB to Systole Telemetry Converter")
-    parser.add_argument("--input", required=False, help="Path to input CSV file")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--input", help="Path to input CSV file")
     parser.add_argument("--output", required=False, help="Path to output JSONL file")
-    parser.add_argument("--synthetic", action="store_true", help="Generate synthetic PhysioNet benchmark file")
+    mode.add_argument("--synthetic", action="store_true", help="Generate synthetic PhysioNet benchmark file")
     args = parser.parse_args()
 
     if args.synthetic:
@@ -72,11 +73,11 @@ def main():
         print("Generating synthetic benchmark record...")
         records = [{"timestamp_sec": i * 0.005, "lead_ii": 0.0} for i in range(200)]
         convert_to_systole_stream(records, out)
-    elif args.input and args.output:
+    else:
+        if args.output is None:
+            parser.error("--input requires --output")
         recs = parse_physionet_csv(args.input)
         convert_to_systole_stream(recs, args.output)
-    else:
-        parser.print_help()
 
 
 if __name__ == "__main__":
