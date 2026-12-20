@@ -18,6 +18,21 @@ from tools.physionet_converter import convert_to_systole_stream
 class TestSystoleTools(unittest.TestCase):
     """Test suite for operational Python telemetry scripts."""
 
+    def test_synthetic_stream_rejects_durations_that_cannot_emit_a_frame(self):
+        script = Path(__file__).resolve().with_name("systole_bridge.py")
+        for duration in ("0", "-1", "0.001", "nan", "inf", "1e308"):
+            with self.subTest(duration=duration):
+                result = subprocess.run([sys.executable, str(script), "--duration=" + duration],
+                                        text=True, capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("--duration", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(result.stdout)
+        good = subprocess.run([sys.executable, str(script), "--duration=0.02"],
+                              text=True, capture_output=True, timeout=10)
+        self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+        self.assertIn("Streaming 1 frames", good.stdout)
+
     def test_telemetry_generator_step(self):
         """Verify waveform generator synthesizes valid scalar bounds."""
         gen = TelemetryGenerator(sample_rate_hz=200.0)
