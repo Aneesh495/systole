@@ -133,6 +133,9 @@ def main():
     parser.add_argument("--test", action="store_true", help="Run self-test output")
     parser.add_argument("--duration", type=float, default=2.0, help="Stream duration in seconds")
     args = parser.parse_args()
+    frames = args.duration * 50.0
+    if not math.isfinite(frames) or frames < 1:
+        parser.error("--duration must produce at least one frame at 50 Hz (0.02 seconds)")
 
     if args.test:
         run_standalone_stream(args.duration)
