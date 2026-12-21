@@ -78,9 +78,19 @@ def main():
         ("PAT-003-SEPSIS", 128.0, 84.0, 42.0, 92.0, 31.0)
     ]
 
+    if not 1 <= args.records <= len(scenarios):
+        parser.error(f"--records must be between 1 and {len(scenarios)}")
+    if not math.isfinite(args.rate) or args.rate <= 0:
+        parser.error("--rate must be finite and positive")
+    if any(not math.isfinite(60.0 / scenario[1] * args.rate)
+           or 60.0 / scenario[1] * args.rate < 1 for scenario in scenarios[:args.records]):
+        parser.error("--rate must produce a measurable sample period for each selected record")
+    sample_count = args.duration * args.rate
+    if not math.isfinite(args.duration) or not 1 <= sample_count <= sys.maxsize:
+        parser.error("--duration must produce a finite, positive sample count")
     total_generated = 0
-    with open(args.output, "w") as f:
-        for idx in range(min(args.records, len(scenarios))):
+    with open(args.output, "w", encoding="utf-8") as f:
+        for idx in range(args.records):
             rec_id, hr, sbp, dbp, spo2, etco2 = scenarios[idx]
             samples = synthesize_patient_record(rec_id, args.duration, args.rate, hr, sbp, dbp, spo2, etco2)
             for s in samples:
