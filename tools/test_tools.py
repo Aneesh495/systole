@@ -33,6 +33,25 @@ class TestSystoleTools(unittest.TestCase):
         self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
         self.assertIn("Streaming 1 frames", good.stdout)
 
+    def test_synthetic_database_validates_options_before_opening_output(self):
+        script = Path(__file__).resolve().with_name("generate_synthetic_database.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "output.jsonl"
+            output.write_text("existing output", encoding="utf-8")
+            for flag in ("--records=0", "--records=4", "--duration=nan",
+                         "--duration=0.001", "--rate=0", "--rate=inf"):
+                with self.subTest(flag=flag):
+                    result = subprocess.run([sys.executable, str(script), flag,
+                                             "--output", str(output)], capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(output.read_text(encoding="utf-8"), "existing output")
+            result = subprocess.run([sys.executable, str(script), "--records=1", "--duration=0.02",
+                                     "--output", str(output)], capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("4 samples across 1 records", result.stdout)
+            self.assertEqual(len(output.read_text(encoding="utf-8").splitlines()), 4)
+
     def test_telemetry_generator_step(self):
         """Verify waveform generator synthesizes valid scalar bounds."""
         gen = TelemetryGenerator(sample_rate_hz=200.0)
