@@ -12,6 +12,11 @@ if ! prefix=$(git rev-parse --show-prefix 2>/dev/null) || [[ -n "$prefix" ]]; th
     exit 2
 fi
 
+if ! tracked=$(git ls-files) || [[ -z "$tracked" ]]; then
+    printf '%s\n' 'Cannot verify tracked files: no tracked files or unreadable index.' >&2
+    exit 2
+fi
+
 # Exit 1 means no matches. Any other failed grep means no valid scan.
 scan_tracked() {
     local status=0
