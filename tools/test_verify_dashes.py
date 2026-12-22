@@ -26,12 +26,27 @@ class VerifyDashesTest(unittest.TestCase):
             self.assertIn("Git checkout", result.stderr)
             self.assertNotIn("Verification passed", result.stdout)
 
+    def test_empty_git_index_is_not_a_complete_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            checker = scripts / SOURCE.name
+            shutil.copyfile(SOURCE, checker)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True, timeout=10)
+            result = subprocess.run(
+                ["bash", str(checker)], cwd=root, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("no tracked files", result.stderr)
+            self.assertNotIn("Verification passed", result.stdout)
+
     def test_git_grep_failure_is_not_reported_as_no_matches(self):
         with tempfile.TemporaryDirectory() as folder:
             tool_dir = Path(folder)
             git = tool_dir / "git"
             git.write_text(
-                '#!/bin/sh\nif [ "$1" = "grep" ]; then exit 128; fi\nexit 0\n',
+                '#!/bin/sh\nif [ "$1" = "grep" ]; then exit 128; fi\nif [ "$1" = "ls-files" ]; then echo text.txt; fi\nexit 0\n',
                 encoding="utf-8",
             )
             git.chmod(0o755)
