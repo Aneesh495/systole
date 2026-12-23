@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 from tools.systole_bridge import TelemetryGenerator, OID_HEART_RATE, OID_ABP_SYS
-from tools.physionet_converter import convert_to_systole_stream
+from tools.physionet_converter import convert_to_systole_stream, parse_physionet_csv
 
 
 class TestSystoleTools(unittest.TestCase):
@@ -168,6 +168,24 @@ class TestSystoleTools(unittest.TestCase):
             )
             self.assertEqual(synthetic_result.returncode, 0, synthetic_result.stderr)
             self.assertEqual(len((directory / "benchmark_record.jsonl").read_text().splitlines()), 200)
+
+    def test_physionet_nonfinite_records_never_replace_output(self):
+        cli = Path(__file__).resolve().with_name("physionet_converter.py")
+        with tempfile.TemporaryDirectory() as path:
+            source = Path(path) / "in.csv"
+            output = Path(path) / "out.jsonl"
+            output.write_text("existing", encoding="utf-8")
+            for row in ("nan,1,2", "0,inf,2", "0,1,-inf", "1e308,1,2"):
+                with self.subTest(row=row):
+                    source.write_text("elapsed_time,MLII,V5\n" + row + "\n", encoding="utf-8")
+                    result = subprocess.run([sys.executable, str(cli), "--input", str(source),
+                                             "--output", str(output)], capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn("finite", result.stderr)
+                    self.assertEqual(output.read_text(), "existing")
+            with self.assertRaisesRegex(ValueError, "finite"):
+                convert_to_systole_stream([{"timestamp_sec": 0, "lead_ii": float("nan")}], output)
+            self.assertEqual(output.read_text(), "existing")
 
     def test_physionet_converter_synthetic(self):
         """Verify synthetic PhysioNet conversion generates valid JSONL lines."""
