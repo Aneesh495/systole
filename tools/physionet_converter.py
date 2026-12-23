@@ -7,6 +7,7 @@ into native Systole JSON telemetry frames with validated annotations.
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -32,14 +33,19 @@ def parse_physionet_csv(csv_path):
                     t = float(parts[0])
                     v1 = float(parts[1])
                     v2 = float(parts[2]) if len(parts) > 2 else 0.0
-                    records.append({"timestamp_sec": t, "lead_ii": v1, "lead_v5": v2})
                 except ValueError:
                     continue
+                if not all(map(math.isfinite, (t * 1000.0, v1, v2))):
+                    raise ValueError("PhysioNet row must contain finite measurements and millisecond timestamp")
+                records.append({"timestamp_sec": t, "lead_ii": v1, "lead_v5": v2})
     return records
 
 
 def convert_to_systole_stream(records, out_path):
     """Write parsed records to Systole JSON Lines format."""
+    for record in records:
+        if not all(map(math.isfinite, (record["timestamp_sec"] * 1000.0, record["lead_ii"]))):
+            raise ValueError("record must contain finite measurements and millisecond timestamp")
     with open(out_path, "w", encoding="utf-8") as f:
         for idx, r in enumerate(records):
             frame = {
@@ -56,7 +62,7 @@ def convert_to_systole_stream(records, out_path):
                     }
                 ],
             }
-            f.write(json.dumps(frame) + "\n")
+            f.write(json.dumps(frame, allow_nan=False) + "\n")
     print(f"Exported {len(records)} records to {out_path}")
 
 
@@ -76,8 +82,11 @@ def main():
     else:
         if args.output is None:
             parser.error("--input requires --output")
-        recs = parse_physionet_csv(args.input)
-        convert_to_systole_stream(recs, args.output)
+        try:
+            recs = parse_physionet_csv(args.input)
+            convert_to_systole_stream(recs, args.output)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
 
 
 if __name__ == "__main__":
