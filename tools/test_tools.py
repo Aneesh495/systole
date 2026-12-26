@@ -106,6 +106,31 @@ class TestSystoleTools(unittest.TestCase):
                     self.assertIn(f"{command} does not accept extra arguments", result.stderr)
                     self.assertEqual(result.stdout, "")
 
+    def test_documented_bench_and_serve_commands_dispatch(self):
+        cli = Path(__file__).resolve().with_name("systolectl")
+        help_result = subprocess.run([str(cli), "--help"], capture_output=True, text=True, timeout=10)
+        self.assertEqual(help_result.returncode, 0, help_result.stdout + help_result.stderr)
+        self.assertIn("bench", help_result.stdout)
+        self.assertIn("serve", help_result.stdout)
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp)
+            make = tools / "make"
+            make.write_text('#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$CALL_MARKER"\n', encoding="utf-8")
+            make.chmod(0o755)
+            marker = tools / "make-called"
+            env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", CALL_MARKER=str(marker))
+            for command, expected in (("bench", "bench"), ("serve", "serve")):
+                if marker.exists():
+                    marker.unlink()
+                result = subprocess.run([str(cli), command], env=env, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(marker.read_text(encoding="utf-8").strip(), expected)
+                extra = subprocess.run(
+                    [str(cli), command, "--typo"], env=env, capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(extra.returncode, 2, extra.stdout + extra.stderr)
+                self.assertIn(f"{command} does not accept extra arguments", extra.stderr)
+
     def test_build_invokes_make_for_c_fastpath(self):
         cli = Path(__file__).resolve().with_name("systolectl")
         with tempfile.TemporaryDirectory() as tmp:

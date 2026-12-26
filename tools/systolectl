@@ -13,6 +13,8 @@ usage() {
     echo "Commands:"
     echo "  test       Run Elm unit tests, C fastpath harness, and Python suite"
     echo "  build      Build optimized Elm web bundle and C fastpath binary"
+    echo "  bench      Run DSP throughput benchmark"
+    echo "  serve      Launch workstation server on port 8080"
     echo "  stream     Stream real-time IEEE 11073 telemetry via Python bridge"
     echo "  verify     Verify zero prohibited em dashes across all tracked files"
     echo "  help       Display this help message"
@@ -27,7 +29,7 @@ COMMAND="$1"
 shift
 
 case "$COMMAND" in
-    test|build|verify|help|--help|-h)
+    test|build|bench|serve|verify|help|--help|-h)
         if [ "$#" -ne 0 ]; then
             printf '%s does not accept extra arguments.\n' "$COMMAND" >&2
             usage >&2
@@ -59,6 +61,12 @@ case "$COMMAND" in
         echo "Building C fastpath test runner..."
         make -C c_fastpath all
         echo "Build completed."
+        ;;
+    bench)
+        make bench
+        ;;
+    serve)
+        make serve
         ;;
     stream)
         python3 tools/systole_bridge.py "$@"
