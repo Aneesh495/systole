@@ -104,5 +104,11 @@ def run_benchmark(num_samples=1000000):
     print("=======================================================================")
 
 if __name__ == "__main__":
-    count = int(sys.argv[1]) if len(sys.argv) > 1 else 500000
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print("Usage: benchmark_dsp.py [SAMPLE_COUNT]")
+        raise SystemExit(0)
+    try:
+        count = int(sys.argv[1]) if len(sys.argv) > 1 else 500000
+    except ValueError:
+        raise SystemExit("expected an integer sample count")
     run_benchmark(count)
